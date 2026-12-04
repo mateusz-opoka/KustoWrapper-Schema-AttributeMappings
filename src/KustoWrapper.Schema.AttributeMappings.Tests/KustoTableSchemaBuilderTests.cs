@@ -1,6 +1,4 @@
-﻿using FluentAssertions;
-using FluentAssertions.Execution;
-using KustoWrapper.Schema.AttributeMappings.Attributes;
+﻿using KustoWrapper.Schema.AttributeMappings.Attributes;
 using NUnit.Framework;
 using System;
 using System.Collections.Generic;
@@ -15,7 +13,7 @@ namespace KustoWrapper.Schema.AttributeMappings.Tests
         public void Build_OnNull_Should_ThrowException()
         {
             Action act = () => KustoTableSchemaBuilder.Build(null);
-            act.Should().Throw<ArgumentNullException>();
+            Assert.That(act.Invoke, Throws.ArgumentNullException);
         }
 
         [TestCase(typeof(Fixture.StructBasedPropertiesClass<bool>), typeof(bool))]
@@ -30,14 +28,14 @@ namespace KustoWrapper.Schema.AttributeMappings.Tests
         {
             var act = KustoTableSchemaBuilder.Build(classWithProperies);
 
-            using (new AssertionScope())
+            using (Assert.EnterMultipleScope())
             {
-                act.Columns["property"].Name.Should().Be("property");
-                act.Columns["property"].Type.Should().Be(expectedPropertyType);
-                act.Columns["property"].SourcePropertyName.Should().Be(nameof(Fixture.StructBasedPropertiesClass<bool>.Property));
-                act.Columns["nullable_property"].Name.Should().Be("nullable_property");
-                act.Columns["nullable_property"].Type.Should().Be(expectedPropertyType);
-                act.Columns["nullable_property"].SourcePropertyName.Should().Be(nameof(Fixture.StructBasedPropertiesClass<bool>.NullableProperty));
+                Assert.That(act.Columns["property"].Name, Is.EqualTo("property"));
+                Assert.That(act.Columns["property"].Type, Is.EqualTo(expectedPropertyType));
+                Assert.That(act.Columns["property"].SourcePropertyName, Is.EqualTo(nameof(Fixture.StructBasedPropertiesClass<bool>.Property)));
+                Assert.That(act.Columns["nullable_property"].Name, Is.EqualTo("nullable_property"));
+                Assert.That(act.Columns["nullable_property"].Type, Is.EqualTo(expectedPropertyType));
+                Assert.That(act.Columns["nullable_property"].SourcePropertyName, Is.EqualTo(nameof(Fixture.StructBasedPropertiesClass<bool>.NullableProperty)));
             }
         }
 
@@ -52,11 +50,11 @@ namespace KustoWrapper.Schema.AttributeMappings.Tests
         {
             var act = KustoTableSchemaBuilder.Build(classWithProperies);
 
-            using (new AssertionScope())
+            using (Assert.EnterMultipleScope())
             {
-                act.Columns["property"].Name.Should().Be("property");
-                act.Columns["property"].SourcePropertyName.Should().Be(nameof(Fixture.ClassBasedPropertiesClass<object>.Property));
-                act.Columns["property"].Type.Should().Be(expectedPropertyType);
+                Assert.That(act.Columns["property"].Name, Is.EqualTo("property"));
+                Assert.That(act.Columns["property"].SourcePropertyName, Is.EqualTo(nameof(Fixture.ClassBasedPropertiesClass<object>.Property)));
+                Assert.That(act.Columns["property"].Type, Is.EqualTo(expectedPropertyType));
             }
         }
 
@@ -64,7 +62,7 @@ namespace KustoWrapper.Schema.AttributeMappings.Tests
         public void Build_OnUnnamedKustoColumn_Should_ReturnPropertyName()
         {
             var act = KustoTableSchemaBuilder.Build<Fixture.UnnamedKustoColumn>();
-            act.Columns.Should().ContainKey(nameof(Fixture.UnnamedKustoColumn.Property));
+            Assert.That(act.Columns, Does.ContainKey(nameof(Fixture.UnnamedKustoColumn.Property)));
         }
 
         [Test]
@@ -72,22 +70,36 @@ namespace KustoWrapper.Schema.AttributeMappings.Tests
         {
             Action act = () => KustoTableSchemaBuilder.Build<Fixture.DuplicatedNameKustoColum>();
 
-            act.Should().Throw<InvalidOperationException>()
-                .WithMessage("Column name `*` already exist.");
+            Assert.That(act.Invoke, Throws.InvalidOperationException
+                .With.Message.EqualTo("Column name `column` already exist."));
         }
 
         [Test]
         public void Build_OnUnnamedKustoTable_Should_ReturnClassName()
         {
             var act = KustoTableSchemaBuilder.Build<Fixture.UnnamedKustoTable>();
-            act.TableName.Should().Be(nameof(Fixture.UnnamedKustoTable));
+            Assert.That(act.TableName, Is.EqualTo(nameof(Fixture.UnnamedKustoTable)));
         }
 
         [Test]
         public void Build_NamedKustoTable_Should_ReturnNameFromAttribute()
         {
             var act = KustoTableSchemaBuilder.Build<Fixture.NamedKustoTable>();
-            act.TableName.Should().Be("named_kusto_table");
+            Assert.That(act.TableName, Is.EqualTo("named_kusto_table"));
+        }
+
+        [Test]
+        public void Build_UsesModelNameAndIncludesOnlyAnnotatedPublicProperties()
+        {
+            var schema = KustoTableSchemaBuilder.Build<Fixture.PartiallyMappedTable>();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(schema.TableName, Is.EqualTo(nameof(Fixture.PartiallyMappedTable)));
+                Assert.That(schema.Columns.Keys, Is.EquivalentTo(new[] { "included" }));
+                Assert.That(schema.Columns["included"].SourcePropertyName,
+                    Is.EqualTo(nameof(Fixture.PartiallyMappedTable.Included)));
+            }
         }
 
         private static class Fixture
@@ -121,6 +133,14 @@ namespace KustoWrapper.Schema.AttributeMappings.Tests
 
             [KustoTable("named_kusto_table")]
             public abstract class NamedKustoTable { }
+
+            [KustoTable(null)]
+            public class PartiallyMappedTable
+            {
+                [KustoColumn("included")] public string Included => string.Empty;
+                public int Ignored => 0;
+                [KustoColumn("private")] private int Private => 0;
+            }
         }
     }
 }

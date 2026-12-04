@@ -8,11 +8,11 @@ jobs:
     name: Build
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v3
-    - name: Setup .NET Core
-      uses: actions/setup-dotnet@v3
+    - uses: actions/checkout@v7.0.1
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6.1.0
       with:
-        dotnet-version: '8.0.x'
+        dotnet-version: '11.0.x'
     - name: Build with dotnet
       run: |
         cd src
@@ -22,7 +22,7 @@ jobs:
         cd src/KustoWrapper.Schema.AttributeMappings.Tests
         dotnet test --no-build --configuration Release /p:CollectCoverage=true /p:CoverletOutputFormat=opencover
     - name: Publish coverage report to codecov.io
-      uses: codecov/codecov-action@v3
+      uses: codecov/codecov-action@v7.1.1
       with:
         token: ${{ secrets.CODECOV_TOKEN }}
         files: src/KustoWrapper.Schema.AttributeMappings.Tests/coverage.opencover.xml
