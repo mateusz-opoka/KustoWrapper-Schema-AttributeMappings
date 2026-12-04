@@ -7,6 +7,9 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
     - uses: actions/checkout@v7.0.1
     - name: Setup .NET
@@ -28,7 +31,16 @@ jobs:
         files: src/KustoWrapper.Schema.AttributeMappings.Tests/coverage.opencover.xml
         flags: unittests
     - name: Generate NuGet package
+      working-directory: src/KustoWrapper.Schema.AttributeMappings
+      run: dotnet pack --nologo --no-build --configuration Release -o out
+    - name: Sign in to NuGet.org with OIDC
+      id: nuget-login
+      uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+      with:
+        user: mateuszopoka
+    - name: Publish NuGet package
+      working-directory: src/KustoWrapper.Schema.AttributeMappings
+      env:
+        NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
       run: |
-        cd src/KustoWrapper.Schema.AttributeMappings
-        dotnet pack --nologo --no-build --configuration Release -o out
-        dotnet nuget push out/*.nupkg --source https://api.nuget.org/v3/index.json --api-key ${{ secrets.NUGET_APIKEY }} --skip-duplicate
+        dotnet nuget push out/*.nupkg --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY" --skip-duplicate
